@@ -155,7 +155,8 @@ function sitemap()
     global $config;
     $cacheFile = sys_get_temp_dir() . '/paradise-sitemap.xml';
     if (is_file($cacheFile) && time() - (int) filemtime($cacheFile) < 3600) return (string) file_get_contents($cacheFile);
-    $seo = read_seo();
+    // As plain arrays: empty settings are objects (so they encode as {}), which can't be read with [].
+    $seo = json_decode(json_encode(read_seo()), true);
     $cats = array();
     $base = rtrim(trim((string) ($config['pos_base'] ?? 'https://pos.paradisegap.co.uk/api')), '/');
     if ($base === '') $base = 'https://pos.paradisegap.co.uk/api';
