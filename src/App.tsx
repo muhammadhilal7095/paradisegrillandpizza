@@ -6,6 +6,7 @@ import { SiteHeader } from "./components/header/SiteHeader";
 import { TopBar } from "./components/header/TopBar";
 import { ScrollManager } from "./components/ScrollManager";
 import { CookieBanner } from "./components/CookieBanner";
+import { SeoContentBlock } from "./components/SeoContentBlock";
 import { SeoManager } from "./components/SeoManager";
 import { WhatsAppButton } from "./components/WhatsAppButton";
 import { AboutPage } from "./pages/AboutPage";
@@ -46,6 +47,7 @@ function Layout() {
       <div id="main" tabIndex={-1} className="flex-1 outline-none">
         <Outlet />
       </div>
+      <SeoContentBlock />
       <Footer />
       <WhatsAppButton />
       <CookieBanner />

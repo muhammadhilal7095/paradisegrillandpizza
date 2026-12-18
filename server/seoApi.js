@@ -1,90 +1,72 @@
 // @ts-check
 /**
  * SEO settings API for the admin portal (/admin). Node version for development and the Node server;
- * the live site uses the PHP twin in public/seo-api/index.php. Keep the two in step.
+ * the live site uses the PHP twin in public/seo-api/ (index.php, router.php, lib.php). Keep them in step.
  *
- *   GET  /seo-api/data     → the saved SEO settings (public: the website reads them)
- *   POST /seo-api/login    { password } → { token }
- *   GET  /seo-api/check    (token) → { ok, storage }
- *   POST /seo-api/save     (token) settings → { ok, updatedAt }
- *   GET  /seo-api/sitemap  → sitemap.xml (pages plus every menu category)
+ *   GET    /seo-api/data       → saved SEO settings (public copy leaves out custom scripts)
+ *   POST   /seo-api/notfound   { path, referrer } ← the website reports a 404
+ *   POST   /seo-api/login      { password } → { token }
+ *   GET    /seo-api/check      (token) → { ok, storage }
+ *   POST   /seo-api/save       (token) settings → { ok, updatedAt, data }
+ *   GET    /seo-api/notfound   (token) → 404 list;  DELETE clears it
+ *   GET    /seo-api/sitemap, /sitemap.xml, /seo-api/robots, /robots.txt
+ *   Any page path with a redirect set in the admin → 301/302.
  *
- * The admin password comes from SEO_ADMIN_PASSWORD (server-only env var). Settings are saved to
- * data/seo.json (git-ignored).
+ * Password: SEO_ADMIN_PASSWORD. Settings: data/seo.json (git-ignored).
  */
 
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cleanSettings } from "./seoSpec.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const FILE = join(ROOT, "data", "seo.json");
-const SITE = "https://paradisegap.co.uk";
+const DATA = join(ROOT, "data");
+const FILE = join(DATA, "seo.json");
+const NOTFOUND = join(DATA, "notfound.json");
+const DEFAULTS = JSON.parse(readFileSync(join(ROOT, "src", "config", "seo-defaults.json"), "utf8"));
+const SPEC = JSON.parse(readFileSync(join(ROOT, "src", "config", "seo-spec.json"), "utf8"));
 const TOKEN_HOURS = 12;
 
-/** Public pages for the sitemap; private ones (cart, checkout, account…) are left out. */
-export const SITEMAP_PAGES = ["/", "/menu", "/offers", "/gallery", "/about", "/contact", "/privacy", "/terms", "/return", "/refund"];
-
 /** @typedef {Record<string, any>} Raw */
-
-const clean = (/** @type {unknown} */ v, /** @type {number} */ max) =>
-  typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, max) : "";
-
-/**
- * Keeps only known fields, within length limits. Same rules as the PHP version.
- * @param {Raw} input
- */
-export function sanitiseSeo(input) {
-  const d = input && typeof input === "object" ? input : {};
-  const site = {};
-  const s = d.site && typeof d.site === "object" ? d.site : {};
-  const ts = clean(s.titleSuffix, 60), dd = clean(s.defaultDescription, 300), og = clean(s.ogImage, 300);
-  if (ts) site.titleSuffix = ts;
-  if (dd) site.defaultDescription = dd;
-  if (og && /^(\/|https:\/\/)/.test(og)) site.ogImage = og;
-
-  /** @param {unknown} obj @param {RegExp} keyRe @param {number} maxKeys @param {(e: Raw) => Raw} pick */
-  const map = (obj, keyRe, maxKeys, pick) => {
-    /** @type {Raw} */
-    const out = {};
-    if (!obj || typeof obj !== "object") return out;
-    for (const [k, v] of Object.entries(obj).slice(0, maxKeys)) {
-      if (!keyRe.test(k) || !v || typeof v !== "object") continue;
-      const e = pick(v);
-      if (Object.keys(e).length) out[k] = e;
-    }
-    return out;
-  };
-  /** @param {Raw} v */
-  const entry = (v) => {
-    /** @type {Raw} */
-    const e = {};
-    const t = clean(v.title, 120), de = clean(v.description, 320);
-    if (t) e.title = t;
-    if (de) e.description = de;
-    if (typeof v.noindex === "boolean") e.noindex = v.noindex;
-    return e;
-  };
-  return {
-    version: 1,
-    site,
-    pages: map(d.pages, /^\/[a-z0-9/-]{0,60}$/, 100, entry),
-    categories: map(d.categories, /^[a-z0-9-]{1,80}$/, 300, entry),
-    products: map(d.products, /^pos-[A-Za-z0-9_-]{1,60}$/, 3000, (v) => {
-      /** @type {Raw} */
-      const e = {};
-      const de = clean(v.description, 500), alt = clean(v.imageAlt, 200);
-      if (de) e.description = de;
-      if (alt) e.imageAlt = alt;
-      return e;
-    }),
-  };
-}
 
 const slug = (/** @type {string} */ s) =>
   s.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const xmlEscape = (/** @type {string} */ s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const readJson = (/** @type {string} */ f, /** @type {any} */ fallback) => {
+  try {
+    return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+const writeJson = (/** @type {string} */ f, /** @type {unknown} */ d) => {
+  mkdirSync(dirname(f), { recursive: true });
+  writeFileSync(f + ".tmp", JSON.stringify(d, null, 1));
+  renameSync(f + ".tmp", f);
+};
+
+/** Saved settings with every group present. */
+export function readSeo() {
+  /** @type {Raw} */
+  const d = readJson(FILE, {});
+  for (const k of ["site", "pages", "categories", "products"]) if (!d[k] || typeof d[k] !== "object") d[k] = {};
+  if (!Array.isArray(d.redirects)) d.redirects = [];
+  return d;
+}
+
+/** @param {string} path @param {Raw} seo @returns {[string, number] | null} */
+export function redirectFor(path, seo) {
+  const norm = path.toLowerCase().replace(/\/+$/, "") || "/";
+  for (const r of seo.redirects) {
+    const from = String(r.from ?? "").toLowerCase().replace(/\/+$/, "") || "/";
+    if (from === norm && r.to && r.to !== path) return [r.to, r.code === 302 ? 302 : 301];
+  }
+  return null;
+}
+
+export const robotsTxt = (/** @type {Raw} */ seo) => `${(seo.site.robotsTxt || DEFAULTS.robotsTxt).trim()}\n`;
 
 /**
  * @param {{ password?: string; posBase?: string }} config
@@ -95,16 +77,9 @@ export function createSeoApi({ password = "", posBase = "" }) {
   const secret = randomBytes(32);
   /** @type {Map<string, number[]>} */
   const failures = new Map();
-  /** @type {{ at: number; xml: string } | null} */
-  let sitemapCache = null;
+  /** @type {{ at: number; cats: string[] } | null} */
+  let catCache = null;
 
-  const read = () => {
-    try {
-      return existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")) : { version: 1, site: {}, pages: {}, categories: {}, products: {} };
-    } catch {
-      return { version: 1, site: {}, pages: {}, categories: {}, products: {} };
-    }
-  };
   const sign = (/** @type {string} */ exp) => createHmac("sha256", secret).update(exp).digest("base64url");
   const validToken = (/** @type {unknown} */ header) => {
     const m = /^Bearer (\d+)\.([A-Za-z0-9_-]+)$/.exec(String(header ?? ""));
@@ -113,19 +88,17 @@ export function createSeoApi({ password = "", posBase = "" }) {
     return a.length === b.length && timingSafeEqual(a, b);
   };
 
-  async function sitemap() {
-    if (sitemapCache && Date.now() - sitemapCache.at < 3600_000) return sitemapCache.xml;
-    const seo = read();
+  async function categories() {
+    if (catCache && Date.now() - catCache.at < 3600_000) return catCache.cats;
     const cats = new Set();
     try {
-      const base = posBase.replace(/\/+$/, "");
+      const base = posBase.replace(/\/+$/, "") || "https://pos.paradisegap.co.uk/api";
       for (let page = 1, last = 1; page <= last && page <= 20; page++) {
         const r = await fetch(`${base}/products?per_page=100&page=${page}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
         if (!r.ok) break;
         const body = /** @type {Raw} */ (await r.json());
-        const list = body.products?.data ?? body.data ?? [];
         last = Number(body.products?.last_page ?? body.last_page ?? 1);
-        for (const p of list) {
+        for (const p of body.products?.data ?? body.data ?? []) {
           if (p.is_active === false || p.is_available === false) continue;
           const name = typeof p.category === "object" && p.category ? p.category.name : p.category_name ?? p.category;
           if (typeof name === "string" && slug(name)) cats.add(slug(name));
@@ -134,47 +107,101 @@ export function createSeoApi({ password = "", posBase = "" }) {
     } catch {
       // Without the menu the sitemap still lists the main pages.
     }
-    const urls = [
-      ...SITEMAP_PAGES.filter((p) => !seo.pages?.[p]?.noindex),
-      ...[...cats].filter((c) => !seo.categories?.[c]?.noindex).map((c) => `/menu/${c}`),
-    ];
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
-      .map((u) => `  <url><loc>${xmlEscape(SITE + u)}</loc></url>`)
-      .join("\n")}\n</urlset>\n`;
-    sitemapCache = { at: Date.now(), xml };
-    return xml;
+    catCache = { at: Date.now(), cats: [...cats] };
+    return catCache.cats;
+  }
+
+  async function sitemap() {
+    const seo = readSeo();
+    const lastmod = (seo.updatedAt ?? new Date().toISOString()).slice(0, 10);
+    /** @type {string[]} */
+    const rows = [];
+    const add = (/** @type {string} */ loc, /** @type {number} */ prio, /** @type {string} */ freq) =>
+      rows.push(`  <url><loc>${xmlEscape(loc)}</loc><lastmod>${lastmod}</lastmod><changefreq>${freq}</changefreq><priority>${Number(prio).toFixed(1)}</priority></url>`);
+    for (const p of DEFAULTS.pages) {
+      const o = seo.pages[p.path] ?? {};
+      if (o.noindex ?? p.noindex) continue;
+      add(DEFAULTS.siteUrl + p.path, o.priority ?? p.priority ?? 0.5, o.changefreq ?? p.changefreq ?? "monthly");
+    }
+    const sm = seo.site.sitemap ?? {};
+    for (const c of await categories()) {
+      const o = seo.categories[c] ?? {};
+      if (o.noindex) continue;
+      add(`${DEFAULTS.siteUrl}/menu/${c}`, o.priority ?? sm.categoryPriority ?? DEFAULTS.sitemap.categoryPriority, o.changefreq ?? sm.categoryChangefreq ?? DEFAULTS.sitemap.categoryChangefreq);
+    }
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rows.join("\n")}\n</urlset>\n`;
   }
 
   return async function seoApi(req, res, next) {
     const url = new URL(req.url ?? "/", "http://local");
-    const route = url.pathname === "/sitemap.xml" ? "/sitemap" : url.pathname.startsWith("/seo-api/") ? url.pathname.slice(8) : null;
-    if (!route) return next?.();
-    /** @param {number} status @param {unknown} body @param {string} [type] */
-    const send = (status, body, type = "application/json; charset=utf-8") => {
+    const p = url.pathname;
+    const route = p === "/sitemap.xml" ? "/sitemap" : p === "/robots.txt" ? "/robots" : p.startsWith("/seo-api/") ? p.slice(8).replace(/\/$/, "") : null;
+
+    if (!route) {
+      // Page requests: apply the admin's redirects.
+      if (req.method === "GET" && !/\.[a-z0-9]+$/i.test(p) && !p.startsWith("/@") && !p.startsWith("/src/") && !p.startsWith("/node_modules/")) {
+        const r = redirectFor(p, readSeo());
+        if (r) {
+          res.statusCode = r[1];
+          res.setHeader("Location", r[0] + (url.search && !r[0].includes("?") ? url.search : ""));
+          return void res.end();
+        }
+      }
+      return next?.();
+    }
+
+    /** @param {number} status @param {unknown} body @param {string} [type] @param {string} [cache] */
+    const send = (status, body, type = "application/json; charset=utf-8", cache = "no-store") => {
       res.statusCode = status;
       res.setHeader("Content-Type", type);
-      res.setHeader("Cache-Control", route === "/sitemap" ? "public, max-age=3600" : route === "/data" ? "no-cache" : "no-store");
-      res.end(typeof body === "string" ? body : JSON.stringify(body));
+      res.setHeader("Cache-Control", cache);
+      res.end(body === "" ? undefined : typeof body === "string" ? body : JSON.stringify(body));
     };
-    const readBody = async () => {
+    const readBody = async (max = 600_000) => {
       let raw = "";
       for await (const chunk of req) {
         raw += chunk;
-        if (raw.length > 400_000) throw new Error("too large");
+        if (raw.length > max) throw new Error("too large");
       }
       return JSON.parse(raw || "{}");
     };
+    const authed = validToken(req.headers.authorization);
 
     try {
-      if (route === "/data" && req.method === "GET") return send(200, read());
+      if (route === "/data" && req.method === "GET") {
+        const d = readSeo();
+        if (!authed) {
+          delete d.site.headScripts;
+          delete d.site.footerScripts;
+          for (const g of ["pages", "categories"]) for (const k of Object.keys(d[g])) delete d[g][k].headScripts;
+        }
+        return send(200, d, undefined, authed ? "no-store" : "no-cache");
+      }
       if (route === "/sitemap" && req.method === "GET") return send(200, await sitemap(), "application/xml; charset=utf-8");
+      if (route === "/robots" && req.method === "GET") return send(200, robotsTxt(readSeo()), "text/plain; charset=utf-8");
+
+      if (route === "/notfound" && req.method === "POST") {
+        const body = await readBody(4000);
+        const path = typeof body.path === "string" && /^\/(?!\/)\S{0,299}$/.test(body.path) ? body.path : null;
+        if (!path) return send(400, { message: "Bad path." });
+        /** @type {Record<string, Raw>} */
+        const list = readJson(NOTFOUND, {});
+        const key = path.toLowerCase();
+        const e = list[key] ?? { path, count: 0, first: new Date().toISOString() };
+        e.count++;
+        e.last = new Date().toISOString();
+        if (typeof body.referrer === "string" && body.referrer) e.referrer = body.referrer.slice(0, 300);
+        list[key] = e;
+        writeJson(NOTFOUND, Object.fromEntries(Object.entries(list).sort((a, b) => String(b[1].last).localeCompare(String(a[1].last))).slice(0, 500)));
+        return send(204, "");
+      }
 
       if (route === "/login" && req.method === "POST") {
         if (!pw) return send(503, { message: "The admin password isn't set up yet (SEO_ADMIN_PASSWORD)." });
         const ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "?").split(",")[0];
         const recent = (failures.get(ip) ?? []).filter((t) => t > Date.now() - 15 * 60_000);
         if (recent.length >= 10) return send(429, { message: "Too many attempts. Please wait 15 minutes." });
-        const body = await readBody();
+        const body = await readBody(2000);
         const given = createHash("sha256").update(String(body.password ?? "")).digest();
         const want = createHash("sha256").update(pw).digest();
         if (!timingSafeEqual(given, want)) {
@@ -186,21 +213,26 @@ export function createSeoApi({ password = "", posBase = "" }) {
         return send(200, { token: `${exp}.${sign(exp)}` });
       }
 
-      if (!validToken(req.headers.authorization)) return send(401, { message: "Please log in again." });
+      if (!authed) return send(401, { message: "Please log in again." });
       if (route === "/check" && req.method === "GET") return send(200, { ok: true, storage: { persistent: true, where: "data/seo.json" } });
+      if (route === "/notfound" && req.method === "GET") {
+        const items = Object.values(readJson(NOTFOUND, {})).sort((a, b) => b.count - a.count);
+        return send(200, { items });
+      }
+      if (route === "/notfound" && req.method === "DELETE") {
+        writeJson(NOTFOUND, {});
+        return send(200, { ok: true });
+      }
       if (route === "/save" && req.method === "POST") {
-        const data = { ...sanitiseSeo(await readBody()), updatedAt: new Date().toISOString() };
-        mkdirSync(dirname(FILE), { recursive: true });
-        if (existsSync(FILE)) writeFileSync(FILE.replace(/\.json$/, ".previous.json"), readFileSync(FILE));
-        writeFileSync(FILE + ".tmp", JSON.stringify(data, null, 1));
-        renameSync(FILE + ".tmp", FILE);
-        sitemapCache = null;
+        const data = { ...cleanSettings(SPEC, await readBody()), updatedAt: new Date().toISOString() };
+        if (existsSync(FILE)) writeFileSync(join(DATA, "seo.previous.json"), readFileSync(FILE));
+        writeJson(FILE, data);
         return send(200, { ok: true, updatedAt: data.updatedAt, data });
       }
       return send(404, { message: "Not found" });
     } catch (error) {
       console.error("[seo-api]", error instanceof Error ? error.message : error);
-      return send(400, { message: "Could not save. Please check the data and try again." });
+      return send(400, { message: "Could not read the request. Please try again." });
     }
   };
 }

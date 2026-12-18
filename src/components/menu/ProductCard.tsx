@@ -2,7 +2,7 @@ import { formatPrice, hasPricedOptions, startingPrice, menuImage, menuSrcSet, pr
 import { AddToCartButton } from "../ui/AddToCartButton";
 import { fallbackImage } from "./imageFallback";
 import { isPlaceholderImage, PLACEHOLDER_IMG_CLASSES } from "../../data/menu";
-import { productAlt, useSeoData } from "../../lib/seo";
+import { lazyImages, productAlt, productImageTitle, useSeoData } from "../../lib/seo";
 
 interface ProductCardProps {
   product: Product;
@@ -29,7 +29,8 @@ export function ProductCard({ product, headingLevel: Heading = "h3", variant = "
           onError={fallbackImage(product)}
           width={1080}
           height={1080}
-          loading="lazy"
+          loading={lazyImages(seo) ? "lazy" : "eager"}
+          title={productImageTitle(seo, product)}
           decoding="async"
           className={`size-full transition-transform duration-300 group-hover:scale-[1.04] ${isPlaceholderImage(menuImage(image)) ? PLACEHOLDER_IMG_CLASSES.join(" ") : "object-contain"}`}
         />

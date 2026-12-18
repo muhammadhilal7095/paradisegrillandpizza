@@ -1,7 +1,7 @@
 import { formatPrice, hasPricedOptions, startingPrice, isPlaceholderImage, menuImage, PLACEHOLDER_IMG_CLASSES, productImageName, type Product } from "../../data/menu";
 import { AddToCartButton } from "../ui/AddToCartButton";
 import { fallbackImage } from "./imageFallback";
-import { productAlt, useSeoData } from "../../lib/seo";
+import { lazyImages, productAlt, productImageTitle, useSeoData } from "../../lib/seo";
 
 /**
  * One dish on the menu page, laid out like a printed menu line: details on the left,
@@ -51,7 +51,8 @@ export function MenuItemRow({ product }: { product: Product }) {
             onError={fallbackImage(product)}
             width={240}
             height={240}
-            loading="lazy"
+            loading={lazyImages(seo) ? "lazy" : "eager"}
+          title={productImageTitle(seo, product)}
             decoding="async"
             className={`absolute inset-0 size-full transition-transform duration-300 group-hover:scale-[1.05] ${
               isPlaceholderImage(menuImage(image)) ? PLACEHOLDER_IMG_CLASSES.join(" ") : "object-contain"

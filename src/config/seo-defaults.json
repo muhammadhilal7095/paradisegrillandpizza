@@ -1,0 +1,171 @@
+{
+ "siteUrl": "https://paradisegap.co.uk",
+ "titleSuffix": " | Paradise Grill & Pizza",
+ "description": "Stone-baked pizza, peri peri chicken, fried chicken, burgers, kebabs and curries on Bath Road, Slough. Order online for collection or delivery.",
+ "ogImage": "/images/hero/home-feast-1672.webp",
+ "pages": [
+  {
+   "path": "/",
+   "label": "Home",
+   "title": "Paradise Grill & Pizza Slough | Pizza, Peri Peri & Chicken",
+   "description": "Order stone-baked pizza, peri peri chicken, fried chicken, burgers, kebabs and curries from Paradise Grill & Pizza, Bath Road, Slough. Collection or delivery.",
+   "priority": 1.0,
+   "changefreq": "daily"
+  },
+  {
+   "path": "/menu",
+   "label": "Menu",
+   "title": "Takeaway Menu | Paradise Grill & Pizza, Slough",
+   "description": "Our full menu: pizzas, peri peri chicken, fried chicken, burgers, kebabs, wraps, curries, sides and drinks. Order online in Slough for collection or delivery.",
+   "priority": 0.9,
+   "changefreq": "daily"
+  },
+  {
+   "path": "/offers",
+   "label": "Deals",
+   "title": "Meal Deals & Offers | Paradise Grill & Pizza Slough",
+   "description": "Family pizza deals, fried chicken buckets and combo meals from Paradise Grill & Pizza in Slough. Order online for collection or delivery.",
+   "priority": 0.8,
+   "changefreq": "weekly"
+  },
+  {
+   "path": "/gallery",
+   "label": "Gallery",
+   "title": "Food Gallery | Paradise Grill & Pizza Slough",
+   "description": "Photos of our pizzas, peri peri chicken, burgers and kebabs, cooked fresh to order at Paradise Grill & Pizza on Bath Road, Slough.",
+   "priority": 0.5,
+   "changefreq": "monthly"
+  },
+  {
+   "path": "/about",
+   "label": "About",
+   "title": "About Us | Paradise Grill & Pizza, Bath Road Slough",
+   "description": "Paradise Grill & Pizza is a local takeaway on Bath Road, Slough, cooking stone-baked pizza, peri peri chicken, burgers, kebabs and curries fresh to order.",
+   "priority": 0.6,
+   "changefreq": "monthly"
+  },
+  {
+   "path": "/contact",
+   "label": "Contact",
+   "title": "Contact & Opening Hours | Paradise Grill & Pizza",
+   "description": "Call, WhatsApp or visit Paradise Grill & Pizza at 121 Bath Road, Slough SL1 3UW. Open every day from 11:00 AM to 11:00 PM for collection and delivery.",
+   "priority": 0.7,
+   "changefreq": "monthly"
+  },
+  {
+   "path": "/privacy",
+   "label": "Privacy Policy",
+   "title": "Privacy Policy",
+   "description": "How Paradise Grill & Pizza collects, uses and protects your personal information when you order online, call us or visit our website.",
+   "priority": 0.3,
+   "changefreq": "yearly"
+  },
+  {
+   "path": "/terms",
+   "label": "Terms & Conditions",
+   "title": "Terms & Conditions",
+   "description": "The terms that apply when you order from Paradise Grill & Pizza online, by phone or in person, including payment, delivery and collection.",
+   "priority": 0.3,
+   "changefreq": "yearly"
+  },
+  {
+   "path": "/return",
+   "label": "Return Policy",
+   "title": "Return Policy",
+   "description": "What to do if there is a problem with your Paradise Grill & Pizza order, and how we put things right for food ordered online or by phone.",
+   "priority": 0.3,
+   "changefreq": "yearly"
+  },
+  {
+   "path": "/refund",
+   "label": "Refund Policy",
+   "title": "Refund Policy",
+   "description": "How refunds work for Paradise Grill & Pizza orders paid by card online, including when a refund applies and how long it takes to reach you.",
+   "priority": 0.3,
+   "changefreq": "yearly"
+  },
+  {
+   "path": "/cart",
+   "label": "Cart",
+   "title": "Your Cart",
+   "description": "Your Paradise Grill & Pizza order.",
+   "noindex": true
+  },
+  {
+   "path": "/checkout",
+   "label": "Checkout",
+   "title": "Checkout",
+   "description": "Complete your Paradise Grill & Pizza order.",
+   "noindex": true
+  },
+  {
+   "path": "/checkout/success",
+   "label": "Order confirmed",
+   "title": "Order Confirmed",
+   "description": "Thank you for your order.",
+   "noindex": true
+  },
+  {
+   "path": "/login",
+   "label": "Log in",
+   "title": "Log In",
+   "description": "Log in to your Paradise Grill & Pizza account.",
+   "noindex": true
+  },
+  {
+   "path": "/register",
+   "label": "Register",
+   "title": "Create an Account",
+   "description": "Create a Paradise Grill & Pizza account.",
+   "noindex": true
+  },
+  {
+   "path": "/forgot-password",
+   "label": "Forgot password",
+   "title": "Forgot Password",
+   "description": "Reset your password.",
+   "noindex": true
+  },
+  {
+   "path": "/reset-password",
+   "label": "Reset password",
+   "title": "Reset Password",
+   "description": "Choose a new password.",
+   "noindex": true
+  },
+  {
+   "path": "/account",
+   "label": "My account",
+   "title": "My Account",
+   "description": "Your Paradise Grill & Pizza account.",
+   "noindex": true
+  }
+ ],
+ "templates": {
+  "categoryTitle": "{name} in Slough | Paradise Grill & Pizza",
+  "categoryTitleShort": "{name} | Paradise Grill & Pizza",
+  "categoryDescription": "Order {name_lower} from Paradise Grill & Pizza on Bath Road, Slough. See today's prices and order online for collection or delivery."
+ },
+ "sitemap": {
+  "categoryPriority": 0.7,
+  "categoryChangefreq": "weekly"
+ },
+ "schema": {
+  "name": "Paradise Grill and Pizza",
+  "priceRange": "££",
+  "cuisines": "Pizza, Peri Peri Chicken, Fried Chicken, Burgers, Kebabs, Curries",
+  "logo": "/images/brand/logo-512.png"
+ },
+ "hreflang": "en-GB",
+ "privatePaths": [
+  "/admin",
+  "/cart",
+  "/checkout",
+  "/account",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password"
+ ],
+ "robotsTxt": "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /cart\nDisallow: /checkout\nDisallow: /account\nDisallow: /login\nDisallow: /register\nDisallow: /forgot-password\nDisallow: /reset-password\nDisallow: /pay-api/\nDisallow: /seo-api/\n\nSitemap: https://paradisegap.co.uk/sitemap.xml\n"
+}

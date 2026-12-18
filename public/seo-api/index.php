@@ -3,24 +3,27 @@
  * SEO settings API for the admin portal (/admin). PHP version for the live (static) hosting;
  * twin of server/seoApi.js. Keep the two in step.
  *
- *   GET  /seo-api/data     → the saved SEO settings (public: the website reads them)
- *   POST /seo-api/login    { password } → { token }
- *   GET  /seo-api/check    (token) → { ok, storage }
- *   POST /seo-api/save     (token) settings → { ok, updatedAt }
- *   GET  /sitemap.xml      → sitemap (pages plus every menu category)
+ *   GET    /seo-api/data       → the saved SEO settings (public: the website reads them; scripts are left out)
+ *   POST   /seo-api/notfound   { path, referrer } ← the website reports a 404 (public, rate-limited)
+ *   POST   /seo-api/login      { password } → { token }
+ *   GET    /seo-api/check      (token) → { ok, storage }
+ *   POST   /seo-api/save       (token) settings → { ok, updatedAt, data }
+ *   GET    /seo-api/notfound   (token) → list of 404s
+ *   DELETE /seo-api/notfound   (token) → clears the list
+ *   GET    /seo-api/sitemap    → sitemap preview (also served at /sitemap.xml by router.php)
+ *   GET    /seo-api/robots     → robots.txt preview
  *
- * The admin password (SEO_ADMIN_PASSWORD) is stored only as a salted hash in ../pay-api/config.php,
- * written at build time. Settings are saved outside the website folder where possible, so a
- * redeploy does not wipe them.
+ * The admin password (SEO_ADMIN_PASSWORD) is stored only as a salted hash in ../pay-api/config.php.
  */
-
+define('SEO_API', true);
+require __DIR__ . '/lib.php';
 header('X-Content-Type-Options: nosniff');
 
 $configFile = __DIR__ . '/../pay-api/config.php';
 $config = is_file($configFile) ? require $configFile : array();
 if (!is_array($config)) $config = array();
-const SITE = 'https://paradisegap.co.uk';
-const SITEMAP_PAGES = array('/', '/menu', '/offers', '/gallery', '/about', '/contact', '/privacy', '/terms', '/return', '/refund');
+$defaults = seo_json_file('defaults.json');
+$spec = seo_json_file('spec.json');
 
 function send($status, $body, $type = 'application/json; charset=utf-8', $cache = 'no-store')
 {
@@ -29,91 +32,6 @@ function send($status, $body, $type = 'application/json; charset=utf-8', $cache 
     header('Cache-Control: ' . $cache);
     echo is_string($body) ? $body : json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
-}
-
-/** Where settings live: outside the website folder if possible (survives redeploys). */
-function storage()
-{
-    $candidates = array();
-    $home = getenv('HOME');
-    if ($home) $candidates[] = rtrim($home, '/') . '/paradise-seo';
-    if (!empty($_SERVER['DOCUMENT_ROOT'])) $candidates[] = dirname(rtrim($_SERVER['DOCUMENT_ROOT'], '/')) . '/paradise-seo';
-    foreach ($candidates as $dir) {
-        if ((is_dir($dir) || @mkdir($dir, 0700, true)) && is_writable($dir)) return array($dir, true);
-    }
-    $dir = __DIR__ . '/data';
-    if (!is_dir($dir)) @mkdir($dir, 0700, true);
-    return array($dir, false);
-}
-
-function empty_seo()
-{
-    return array('version' => 1, 'site' => new stdClass(), 'pages' => new stdClass(), 'categories' => new stdClass(), 'products' => new stdClass());
-}
-
-function read_seo()
-{
-    list($dir) = storage();
-    $file = $dir . '/seo.json';
-    if (!is_file($file)) return empty_seo();
-    $d = json_decode((string) file_get_contents($file), true);
-    return is_array($d) ? $d : empty_seo();
-}
-
-function clean($v, $max)
-{
-    if (!is_string($v)) return '';
-    $v = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $v));
-    return function_exists('mb_substr') ? mb_substr($v, 0, $max) : substr($v, 0, $max);
-}
-
-/** Keeps only known fields, within length limits. Same rules as the Node version. */
-function sanitise($d)
-{
-    $d = is_array($d) ? $d : array();
-    $s = is_array($d['site'] ?? null) ? $d['site'] : array();
-    $site = array();
-    $ts = clean($s['titleSuffix'] ?? '', 60);
-    $dd = clean($s['defaultDescription'] ?? '', 300);
-    $og = clean($s['ogImage'] ?? '', 300);
-    if ($ts !== '') $site['titleSuffix'] = $ts;
-    if ($dd !== '') $site['defaultDescription'] = $dd;
-    if ($og !== '' && preg_match('#^(/|https://)#', $og)) $site['ogImage'] = $og;
-
-    $entry = function ($v) {
-        $e = array();
-        $t = clean($v['title'] ?? '', 120);
-        $de = clean($v['description'] ?? '', 320);
-        if ($t !== '') $e['title'] = $t;
-        if ($de !== '') $e['description'] = $de;
-        if (isset($v['noindex']) && is_bool($v['noindex'])) $e['noindex'] = $v['noindex'];
-        return $e;
-    };
-    $product = function ($v) {
-        $e = array();
-        $de = clean($v['description'] ?? '', 500);
-        $alt = clean($v['imageAlt'] ?? '', 200);
-        if ($de !== '') $e['description'] = $de;
-        if ($alt !== '') $e['imageAlt'] = $alt;
-        return $e;
-    };
-    $map = function ($obj, $re, $max, $pick) {
-        $out = array();
-        if (!is_array($obj)) return new stdClass();
-        foreach (array_slice($obj, 0, $max, true) as $k => $v) {
-            if (!is_string($k) || !preg_match($re, $k) || !is_array($v)) continue;
-            $e = $pick($v);
-            if ($e) $out[$k] = $e;
-        }
-        return $out ? $out : new stdClass();
-    };
-    return array(
-        'version' => 1,
-        'site' => $site ? $site : new stdClass(),
-        'pages' => $map($d['pages'] ?? null, '#^/[a-z0-9/-]{0,60}$#', 100, $entry),
-        'categories' => $map($d['categories'] ?? null, '#^[a-z0-9-]{1,80}$#', 300, $entry),
-        'products' => $map($d['products'] ?? null, '#^pos-[A-Za-z0-9_-]{1,60}$#', 3000, $product),
-    );
 }
 
 function b64url($bin)
@@ -142,62 +60,67 @@ function valid_token()
     return hash_equals(sign_token($m[1]), $m[2]);
 }
 
-function slug($s)
+/** JSON body of the request, or null. */
+function body_json($max)
 {
-    $s = strtolower($s);
-    $s = str_replace('&', ' and ', $s);
-    $s = preg_replace('/[^a-z0-9]+/', '-', $s);
-    return trim($s, '-');
+    $raw = (string) file_get_contents('php://input');
+    if (strlen($raw) > $max) send(413, array('message' => 'Too much data.'));
+    $d = json_decode($raw, true);
+    return is_array($d) ? $d : null;
 }
-
-function sitemap()
-{
-    global $config;
-    $cacheFile = sys_get_temp_dir() . '/paradise-sitemap.xml';
-    if (is_file($cacheFile) && time() - (int) filemtime($cacheFile) < 3600) return (string) file_get_contents($cacheFile);
-    // As plain arrays: empty settings are objects (so they encode as {}), which can't be read with [].
-    $seo = json_decode(json_encode(read_seo()), true);
-    $cats = array();
-    $base = rtrim(trim((string) ($config['pos_base'] ?? 'https://pos.paradisegap.co.uk/api')), '/');
-    if ($base === '') $base = 'https://pos.paradisegap.co.uk/api';
-    for ($page = 1, $last = 1; $page <= $last && $page <= 20; $page++) {
-        $ch = curl_init($base . '/products?per_page=100&page=' . $page);
-        curl_setopt_array($ch, array(CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_HTTPHEADER => array('Accept: application/json')));
-        $raw = curl_exec($ch);
-        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-        if ($raw === false || $status !== 200) break;
-        $body = json_decode((string) $raw, true);
-        $list = $body['products']['data'] ?? ($body['data'] ?? array());
-        $last = (int) ($body['products']['last_page'] ?? ($body['last_page'] ?? 1));
-        foreach (is_array($list) ? $list : array() as $p) {
-            if (($p['is_active'] ?? true) === false || ($p['is_available'] ?? true) === false) continue;
-            $name = is_array($p['category'] ?? null) ? ($p['category']['name'] ?? '') : ($p['category_name'] ?? ($p['category'] ?? ''));
-            if (is_string($name) && slug($name) !== '') $cats[slug($name)] = true;
-        }
-    }
-    $urls = array();
-    foreach (SITEMAP_PAGES as $p) {
-        if (empty($seo['pages'][$p]['noindex'])) $urls[] = $p;
-    }
-    foreach (array_keys($cats) as $c) {
-        if (empty($seo['categories'][$c]['noindex'])) $urls[] = '/menu/' . $c;
-    }
-    $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
-    foreach ($urls as $u) $xml .= '  <url><loc>' . htmlspecialchars(SITE . $u, ENT_XML1) . "</loc></url>\n";
-    $xml .= "</urlset>\n";
-    if ($cats) @file_put_contents($cacheFile, $xml);
-    return $xml;
-}
-
-// ---------- Routing ----------
 
 $path = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
-$route = $path === '/sitemap.xml' ? 'sitemap' : (preg_match('#/seo-api/(data|login|check|save|sitemap)/?$#', $path, $mm) ? $mm[1] : '');
+$route = preg_match('#/seo-api/(data|login|check|save|sitemap|robots|notfound)/?$#', $path, $mm) ? $mm[1] : '';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+list($dir, $persistent) = seo_storage();
+$authed = valid_token();
 
-if ($route === 'data' && $method === 'GET') send(200, read_seo(), 'application/json; charset=utf-8', 'no-cache');
-if ($route === 'sitemap' && $method === 'GET') send(200, sitemap(), 'application/xml; charset=utf-8', 'public, max-age=3600');
+if ($route === 'data' && $method === 'GET') {
+    $d = seo_read();
+    if (!$authed) {
+        // Custom scripts are written into the pages by router.php; the public copy leaves them out.
+        unset($d['site']['headScripts'], $d['site']['footerScripts']);
+        foreach (array('pages', 'categories') as $g) {
+            foreach ($d[$g] as $k => $v) unset($d[$g][$k]['headScripts']);
+        }
+    }
+    send(200, json_decode(json_encode($d)), 'application/json; charset=utf-8', $authed ? 'no-store' : 'no-cache');
+}
+if ($route === 'sitemap' && $method === 'GET') send(200, seo_sitemap(seo_read(), $defaults), 'application/xml; charset=utf-8', 'no-store');
+if ($route === 'robots' && $method === 'GET') send(200, seo_robots_txt(seo_read(), $defaults), 'text/plain; charset=utf-8', 'no-store');
+
+// The website reports pages that showed "not found", so the admin can redirect them.
+if ($route === 'notfound' && $method === 'POST') {
+    $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    $rl = sys_get_temp_dir() . '/paradise-404-' . md5($ip);
+    if (is_file($rl) && time() - (int) filemtime($rl) < 5) send(204, '');
+    @touch($rl);
+    $in = body_json(4000);
+    $p = seo_clean(array('path', 300), $in['path'] ?? null);
+    if ($p === null) send(400, array('message' => 'Bad path.'));
+    $ref = seo_clean(array('str', 300), $in['referrer'] ?? null);
+    $fh = @fopen($dir . '/notfound.json', 'c+');
+    if ($fh && flock($fh, LOCK_EX)) {
+        $list = json_decode((string) stream_get_contents($fh), true);
+        $list = is_array($list) ? $list : array();
+        $key = strtolower($p);
+        $e = $list[$key] ?? array('path' => $p, 'count' => 0, 'first' => gmdate('c'));
+        $e['count']++;
+        $e['last'] = gmdate('c');
+        if ($ref) $e['referrer'] = $ref;
+        $list[$key] = $e;
+        if (count($list) > 500) {
+            uasort($list, function ($a, $b) { return strcmp($b['last'], $a['last']); });
+            $list = array_slice($list, 0, 500, true);
+        }
+        ftruncate($fh, 0);
+        rewind($fh);
+        fwrite($fh, json_encode($list, JSON_UNESCAPED_SLASHES));
+        flock($fh, LOCK_UN);
+    }
+    if ($fh) fclose($fh);
+    send(204, '');
+}
 
 if ($route === 'login' && $method === 'POST') {
     if (empty($config['seo_hash']) || empty($config['seo_salt']) || empty($config['seo_secret'])) {
@@ -208,8 +131,8 @@ if ($route === 'login' && $method === 'POST') {
     $tries = is_file($tf) ? json_decode((string) file_get_contents($tf), true) : array();
     $tries = array_values(array_filter(is_array($tries) ? $tries : array(), function ($t) { return $t > time() - 900; }));
     if (count($tries) >= 10) send(429, array('message' => 'Too many attempts. Please wait 15 minutes.'));
-    $body = json_decode((string) file_get_contents('php://input'), true);
-    $given = hash('sha256', $config['seo_salt'] . (string) ($body['password'] ?? ''));
+    $in = body_json(2000);
+    $given = hash('sha256', $config['seo_salt'] . (string) ($in['password'] ?? ''));
     if (!hash_equals((string) $config['seo_hash'], $given)) {
         $tries[] = time();
         @file_put_contents($tf, json_encode($tries));
@@ -220,26 +143,30 @@ if ($route === 'login' && $method === 'POST') {
     send(200, array('token' => $exp . '.' . sign_token($exp)));
 }
 
-if (!valid_token()) send(401, array('message' => 'Please log in again.'));
+if (!$authed) send(401, array('message' => 'Please log in again.'));
 
 if ($route === 'check' && $method === 'GET') {
-    list($dir, $persistent) = storage();
-    send(200, array('ok' => true, 'storage' => array('persistent' => $persistent, 'where' => $persistent ? 'outside the website folder' : 'inside the website folder (a redeploy can wipe it: export a backup)')));
+    send(200, array('ok' => true, 'storage' => array('persistent' => $persistent, 'where' => $persistent ? 'outside the website folder' : 'inside the website folder (a redeploy can wipe it: download a backup)')));
 }
-
+if ($route === 'notfound' && $method === 'GET') {
+    $list = json_decode((string) @file_get_contents($dir . '/notfound.json'), true);
+    $list = array_values(is_array($list) ? $list : array());
+    usort($list, function ($a, $b) { return $b['count'] - $a['count']; });
+    send(200, array('items' => $list));
+}
+if ($route === 'notfound' && $method === 'DELETE') {
+    @unlink($dir . '/notfound.json');
+    send(200, array('ok' => true));
+}
 if ($route === 'save' && $method === 'POST') {
-    $raw = (string) file_get_contents('php://input');
-    if (strlen($raw) > 400000) send(413, array('message' => 'Too much data.'));
-    $in = json_decode($raw, true);
-    if (!is_array($in)) send(400, array('message' => 'Could not read the data.'));
-    $data = sanitise($in);
+    $in = body_json(600000);
+    if ($in === null) send(400, array('message' => 'Could not read the data.'));
+    $data = seo_clean_settings($spec, $in);
     $data['updatedAt'] = gmdate('c');
-    list($dir) = storage();
     $file = $dir . '/seo.json';
     if (is_file($file)) @copy($file, $dir . '/seo.previous.json');
     $ok = @file_put_contents($file . '.tmp', json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) !== false && @rename($file . '.tmp', $file);
     if (!$ok) send(500, array('message' => 'The server could not save the settings.'));
-    @unlink(sys_get_temp_dir() . '/paradise-sitemap.xml');
     send(200, array('ok' => true, 'updatedAt' => $data['updatedAt'], 'data' => $data));
 }
 

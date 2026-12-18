@@ -1,10 +1,15 @@
-import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { buttonClasses } from "../components/ui/button";
 import { useMenu } from "../context/menuStore";
+import { reportNotFound } from "../lib/seo";
 
 export function NotFoundPage() {
   const { categories } = useMenu();
+  const { pathname } = useLocation();
+  // Tell the SEO admin's 404 monitor, so a redirect can be added.
+  useEffect(() => reportNotFound(pathname), [pathname]);
   return (
     <main className="mx-auto flex max-w-xl flex-col items-center px-4 py-20 text-center md:py-28">
       <p className="font-display text-[64px] leading-none font-extrabold text-brand">404</p>

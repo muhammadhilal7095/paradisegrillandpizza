@@ -2,7 +2,7 @@ import { ShoppingBag, Tag } from "lucide-react";
 import { formatPrice, formatShortPrice, hasPricedOptions, startingPrice, isPlaceholderImage, menuImage, PLACEHOLDER_IMG_CLASSES, productImageName, type Product } from "../../data/menu";
 import { AddToCartButton } from "../ui/AddToCartButton";
 import { fallbackImage } from "./imageFallback";
-import { productAlt, useSeoData } from "../../lib/seo";
+import { lazyImages, productAlt, productImageTitle, useSeoData } from "../../lib/seo";
 
 interface DealCardProps {
   product: Product;
@@ -32,7 +32,8 @@ export function DealCard({ product, layout = "tall", headingLevel: Heading = "h3
           onError={fallbackImage(product)}
           width={1080}
           height={1080}
-          loading="lazy"
+          loading={lazyImages(seo) ? "lazy" : "eager"}
+          title={productImageTitle(seo, product)}
           decoding="async"
           className={`absolute inset-0 size-full transition-transform duration-500 group-hover:scale-[1.04] ${
             isPlaceholderImage(menuImage(image)) ? PLACEHOLDER_IMG_CLASSES.join(" ") : "object-contain"

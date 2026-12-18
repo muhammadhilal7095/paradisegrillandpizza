@@ -28,6 +28,12 @@ for (const file of [".env", ".env.local"]) {
 const env = (/** @type {string} */ name) => (process.env[name] ?? "").trim();
 const out = join(root, "dist", "pay-api", "config.php");
 
+// SEO: the shared defaults and validation rules, for the PHP SEO API and router.
+mkdirSync(join(root, "dist", "seo-api"), { recursive: true });
+for (const [from, to] of [["seo-defaults.json", "defaults.json"], ["seo-spec.json", "spec.json"]]) {
+  writeFileSync(join(root, "dist", "seo-api", to), readFileSync(join(root, "src", "config", from)));
+}
+
 const stripeKey = env("STRIPE_SECRET_KEY");
 const seoPassword = env("SEO_ADMIN_PASSWORD");
 if (!stripeKey && !seoPassword) {

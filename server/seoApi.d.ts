@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-export const SITEMAP_PAGES: string[];
-export function sanitiseSeo(input: Record<string, unknown>): Record<string, unknown>;
+export function readSeo(): Record<string, any>;
+export function redirectFor(path: string, seo: Record<string, any>): [string, number] | null;
+export function robotsTxt(seo: Record<string, any>): string;
 export function createSeoApi(config: {
   password?: string;
   posBase?: string;

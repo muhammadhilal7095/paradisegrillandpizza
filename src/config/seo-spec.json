@@ -1,0 +1,347 @@
+{
+ "site": [
+  "obj",
+  {
+   "titleSuffix": [
+    "str",
+    60
+   ],
+   "defaultDescription": [
+    "str",
+    300
+   ],
+   "ogImage": [
+    "url",
+    300
+   ],
+   "twitterHandle": [
+    "str",
+    40
+   ],
+   "facebookAppId": [
+    "str",
+    40
+   ],
+   "googleVerification": [
+    "str",
+    120
+   ],
+   "bingVerification": [
+    "str",
+    120
+   ],
+   "headScripts": [
+    "raw",
+    30000
+   ],
+   "footerScripts": [
+    "raw",
+    30000
+   ],
+   "robotsTxt": [
+    "text",
+    5000
+   ],
+   "hreflang": [
+    "str",
+    20
+   ],
+   "hreflangEnabled": [
+    "bool"
+   ],
+   "breadcrumbs": [
+    "bool"
+   ],
+   "websiteSchema": [
+    "bool"
+   ],
+   "lazyImages": [
+    "bool"
+   ],
+   "templates": [
+    "obj",
+    {
+     "categoryTitle": [
+      "str",
+      120
+     ],
+     "categoryDescription": [
+      "str",
+      320
+     ]
+    }
+   ],
+   "sitemap": [
+    "obj",
+    {
+     "categoryPriority": [
+      "num"
+     ],
+     "categoryChangefreq": [
+      "enum",
+      [
+       "always",
+       "hourly",
+       "daily",
+       "weekly",
+       "monthly",
+       "yearly",
+       "never"
+      ]
+     ]
+    }
+   ],
+   "schema": [
+    "obj",
+    {
+     "name": [
+      "str",
+      120
+     ],
+     "legalName": [
+      "str",
+      120
+     ],
+     "logo": [
+      "url",
+      300
+     ],
+     "priceRange": [
+      "str",
+      10
+     ],
+     "cuisines": [
+      "str",
+      300
+     ],
+     "sameAs": [
+      "text",
+      2000
+     ],
+     "foundingDate": [
+      "str",
+      20
+     ],
+     "description": [
+      "str",
+      500
+     ]
+    }
+   ]
+  }
+ ],
+ "pages": [
+  "map",
+  "^/[a-z0-9/-]{0,60}$",
+  100,
+  [
+   "obj",
+   {
+    "title": [
+     "str",
+     120
+    ],
+    "description": [
+     "str",
+     320
+    ],
+    "focusKeyword": [
+     "str",
+     80
+    ],
+    "keywords": [
+     "str",
+     300
+    ],
+    "canonical": [
+     "url",
+     300
+    ],
+    "noindex": [
+     "bool"
+    ],
+    "nofollow": [
+     "bool"
+    ],
+    "ogTitle": [
+     "str",
+     120
+    ],
+    "ogDescription": [
+     "str",
+     320
+    ],
+    "ogImage": [
+     "url",
+     300
+    ],
+    "headScripts": [
+     "raw",
+     20000
+    ],
+    "content": [
+     "text",
+     20000
+    ],
+    "contentTitle": [
+     "str",
+     120
+    ],
+    "faqs": [
+     "pairs",
+     20,
+     300,
+     1500
+    ],
+    "schemaService": [
+     "bool"
+    ],
+    "priority": [
+     "num"
+    ],
+    "changefreq": [
+     "enum",
+     [
+      "always",
+      "hourly",
+      "daily",
+      "weekly",
+      "monthly",
+      "yearly",
+      "never"
+     ]
+    ]
+   }
+  ]
+ ],
+ "categories": [
+  "map",
+  "^[a-z0-9-]{1,80}$",
+  300,
+  [
+   "obj",
+   {
+    "title": [
+     "str",
+     120
+    ],
+    "description": [
+     "str",
+     320
+    ],
+    "focusKeyword": [
+     "str",
+     80
+    ],
+    "keywords": [
+     "str",
+     300
+    ],
+    "canonical": [
+     "url",
+     300
+    ],
+    "noindex": [
+     "bool"
+    ],
+    "nofollow": [
+     "bool"
+    ],
+    "ogTitle": [
+     "str",
+     120
+    ],
+    "ogDescription": [
+     "str",
+     320
+    ],
+    "ogImage": [
+     "url",
+     300
+    ],
+    "headScripts": [
+     "raw",
+     20000
+    ],
+    "content": [
+     "text",
+     20000
+    ],
+    "contentTitle": [
+     "str",
+     120
+    ],
+    "faqs": [
+     "pairs",
+     20,
+     300,
+     1500
+    ],
+    "schemaService": [
+     "bool"
+    ],
+    "priority": [
+     "num"
+    ],
+    "changefreq": [
+     "enum",
+     [
+      "always",
+      "hourly",
+      "daily",
+      "weekly",
+      "monthly",
+      "yearly",
+      "never"
+     ]
+    ]
+   }
+  ]
+ ],
+ "products": [
+  "map",
+  "^pos-[A-Za-z0-9_-]{1,60}$",
+  3000,
+  [
+   "obj",
+   {
+    "description": [
+     "str",
+     500
+    ],
+    "imageAlt": [
+     "str",
+     200
+    ],
+    "imageTitle": [
+     "str",
+     200
+    ]
+   }
+  ]
+ ],
+ "redirects": [
+  "list",
+  500,
+  [
+   "obj",
+   {
+    "from": [
+     "path",
+     300
+    ],
+    "to": [
+     "url",
+     500
+    ],
+    "code": [
+     "enum",
+     [
+      301,
+      302
+     ]
+    ]
+   }
+  ]
+ ]
+}

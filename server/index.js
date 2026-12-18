@@ -68,7 +68,13 @@ const handle = (req, res) => {
   const pathname = decodeURIComponent(new URL(req.url ?? "/", "http://local").pathname);
   if (pathname.startsWith("/menu-api")) return menuProxy(req, res);
   if (pathname.startsWith("/pay-api/")) return payments(req, res);
-  if (pathname.startsWith("/seo-api/") || pathname === "/sitemap.xml") return seoApi(req, res);
+  if (pathname.startsWith("/seo-api/") || pathname === "/sitemap.xml" || pathname === "/robots.txt") return seoApi(req, res);
+  // Admin redirects for page paths (seoApi answers them, or hands back to the static files below).
+  if (req.method === "GET" && !extname(pathname)) {
+    let handled = true;
+    seoApi(req, res, () => (handled = false));
+    if (handled) return;
+  }
 
   // Static files; every other route gets index.html so the React router can handle it.
   const file = normalize(join(dist, pathname));
