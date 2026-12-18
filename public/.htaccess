@@ -9,6 +9,10 @@
   # Card payments: the PHP payment API (pay-api/index.php) answers /pay-api/status, /checkout, /session and /webhook.
   # Its settings file holds the Stripe secret key and is never served.
   RewriteRule ^pay-api/(config|fulfil)\.php$ - [F,L]
+  # SEO admin API and the live sitemap (public/seo-api/index.php).
+  RewriteRule ^seo-api/data/ - [F,L]
+  RewriteRule ^seo-api/(data|login|check|save|sitemap)/?$ seo-api/index.php [L,QSA]
+  RewriteRule ^sitemap\.xml$ seo-api/index.php [L,QSA]
   RewriteRule ^pay-api/(status|checkout|session|webhook|diag)/?$ pay-api/index.php [L,QSA]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d

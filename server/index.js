@@ -16,6 +16,7 @@ import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createMenuProxy } from "./menuProxy.js";
 import { createPayments } from "./payments.js";
+import { createSeoApi } from "./seoApi.js";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const dist = join(root, "dist");
@@ -45,6 +46,8 @@ const payments = createPayments({
   whatsapp: { phone: process.env.WHATSAPP_NOTIFY_PHONE || "447486643846", apiKey: process.env.WHATSAPP_NOTIFY_APIKEY, baseUrl: process.env.WHATSAPP_NOTIFY_BASE },
 });
 
+const seoApi = createSeoApi({ password: process.env.SEO_ADMIN_PASSWORD, posBase: pos.baseUrl });
+
 const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -56,6 +59,8 @@ const TYPES = {
   ".webp": "image/webp",
   ".ico": "image/x-icon",
   ".md": "text/markdown; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
 };
 
 /** @type {(req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) => unknown} */
@@ -63,6 +68,7 @@ const handle = (req, res) => {
   const pathname = decodeURIComponent(new URL(req.url ?? "/", "http://local").pathname);
   if (pathname.startsWith("/menu-api")) return menuProxy(req, res);
   if (pathname.startsWith("/pay-api/")) return payments(req, res);
+  if (pathname.startsWith("/seo-api/") || pathname === "/sitemap.xml") return seoApi(req, res);
 
   // Static files; every other route gets index.html so the React router can handle it.
   const file = normalize(join(dist, pathname));

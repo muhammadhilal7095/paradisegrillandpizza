@@ -1,12 +1,14 @@
 import { formatPrice, hasPricedOptions, startingPrice, isPlaceholderImage, menuImage, PLACEHOLDER_IMG_CLASSES, productImageName, type Product } from "../../data/menu";
 import { AddToCartButton } from "../ui/AddToCartButton";
 import { fallbackImage } from "./imageFallback";
+import { productAlt, useSeoData } from "../../lib/seo";
 
 /**
  * One dish on the menu page, laid out like a printed menu line: details on the left,
  * a square photo on the right with the add button. Built to be scanned quickly.
  */
 export function MenuItemRow({ product }: { product: Product }) {
+  const seo = useSeoData();
   const image = productImageName(product);
   const options = (product.options?.length ?? 0) > 0;
 
@@ -45,7 +47,7 @@ export function MenuItemRow({ product }: { product: Product }) {
         <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-line bg-white">
           <img
             src={menuImage(image)}
-            alt={product.imageAlt}
+            alt={productAlt(seo, product)}
             onError={fallbackImage(product)}
             width={240}
             height={240}

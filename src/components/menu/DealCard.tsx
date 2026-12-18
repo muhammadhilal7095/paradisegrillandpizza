@@ -2,6 +2,7 @@ import { ShoppingBag, Tag } from "lucide-react";
 import { formatPrice, formatShortPrice, hasPricedOptions, startingPrice, isPlaceholderImage, menuImage, PLACEHOLDER_IMG_CLASSES, productImageName, type Product } from "../../data/menu";
 import { AddToCartButton } from "../ui/AddToCartButton";
 import { fallbackImage } from "./imageFallback";
+import { productAlt, useSeoData } from "../../lib/seo";
 
 interface DealCardProps {
   product: Product;
@@ -12,6 +13,7 @@ interface DealCardProps {
 
 /** Feature card for a meal deal: badge, whole photo, two-line title, price block and a full-width order button. */
 export function DealCard({ product, layout = "tall", headingLevel: Heading = "h3" }: DealCardProps) {
+  const seo = useSeoData();
   const image = productImageName(product);
   const wide = layout === "wide";
   const saving = product.originalPrice ? product.originalPrice - product.price : 0;
@@ -26,7 +28,7 @@ export function DealCard({ product, layout = "tall", headingLevel: Heading = "h3
       <div className={`relative shrink-0 overflow-hidden bg-white ${wide ? "aspect-square sm:aspect-auto sm:min-h-[300px] sm:w-[44%] sm:self-stretch" : "aspect-square"}`}>
         <img
           src={menuImage(image)}
-          alt={product.imageAlt}
+          alt={productAlt(seo, product)}
           onError={fallbackImage(product)}
           width={1080}
           height={1080}

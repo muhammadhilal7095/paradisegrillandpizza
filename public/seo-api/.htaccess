@@ -1,0 +1,6 @@
+# Saved settings (used only when they cannot be stored outside the website folder) must never be downloaded.
+<IfModule mod_authz_core.c>
+  <FilesMatch "\.json$">
+    Require all denied
+  </FilesMatch>
+</IfModule>

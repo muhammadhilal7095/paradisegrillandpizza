@@ -2,6 +2,7 @@ import { formatPrice, hasPricedOptions, startingPrice, menuImage, menuSrcSet, pr
 import { AddToCartButton } from "../ui/AddToCartButton";
 import { fallbackImage } from "./imageFallback";
 import { isPlaceholderImage, PLACEHOLDER_IMG_CLASSES } from "../../data/menu";
+import { productAlt, useSeoData } from "../../lib/seo";
 
 interface ProductCardProps {
   product: Product;
@@ -11,6 +12,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, headingLevel: Heading = "h3", variant = "full" }: ProductCardProps) {
+  const seo = useSeoData();
   const compact = variant === "compact";
   const image = productImageName(product);
   return (
@@ -23,7 +25,7 @@ export function ProductCard({ product, headingLevel: Heading = "h3", variant = "
           src={menuImage(image)}
           srcSet={menuSrcSet(image)}
           sizes="(min-width: 1200px) 260px, (min-width: 768px) 30vw, 50vw"
-          alt={product.imageAlt}
+          alt={productAlt(seo, product)}
           onError={fallbackImage(product)}
           width={1080}
           height={1080}

@@ -9,6 +9,7 @@
  * Without STRIPE_SECRET_KEY no file is written and the PHP API reports { enabled: false }.
  */
 
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,7 +29,8 @@ const env = (/** @type {string} */ name) => (process.env[name] ?? "").trim();
 const out = join(root, "dist", "pay-api", "config.php");
 
 const stripeKey = env("STRIPE_SECRET_KEY");
-if (!stripeKey) {
+const seoPassword = env("SEO_ADMIN_PASSWORD");
+if (!stripeKey && !seoPassword) {
   console.log("[pay-config] STRIPE_SECRET_KEY not set: card payments stay off on static hosting.");
   process.exit(0);
 }
@@ -64,6 +66,12 @@ const config = {
   whatsapp_phone: env("WHATSAPP_NOTIFY_PHONE") || "447486643846",
   whatsapp_apikey: env("WHATSAPP_NOTIFY_APIKEY"),
   delivery,
+  // SEO admin portal: only a salted hash of SEO_ADMIN_PASSWORD is stored. A new secret each build logs admins out.
+  ...(() => {
+    if (!seoPassword) return {};
+    const salt = randomBytes(16).toString("hex");
+    return { seo_salt: salt, seo_hash: createHash("sha256").update(salt + seoPassword).digest("hex"), seo_secret: randomBytes(32).toString("hex") };
+  })(),
 };
 
 mkdirSync(dirname(out), { recursive: true });
