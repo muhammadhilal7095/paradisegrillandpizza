@@ -42,6 +42,18 @@ const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 const isFalsy = (v: unknown) => v === false || v === 0 || v === "0" || /^(false|no|inactive|disabled|unavailable|hidden)$/i.test(str(v));
+/**
+ * App prices: the POS keeps separate mobile-app prices (mobile_price, effective_mobile_price_adjustment, …).
+ * The website shows and charges the same prices as the app, falling back to the normal price when an
+ * app price is missing. server/payments.js and public/pay-api/index.php use the same rule.
+ */
+const appValue = (raw: Raw, ...keys: string[]): unknown => {
+  for (const k of keys) if (raw[k] !== undefined && raw[k] !== null && raw[k] !== "") return raw[k];
+  return undefined;
+};
+const variantPrice = (v: Raw) => toPence(appValue(v, "effective_mobile_price_adjustment", "mobile_price_adjustment", "price_adjustment"));
+const addonPrice = (a: Raw) => toPence(appValue(a, "effective_mobile_price", "mobile_price", "price"));
+
 /** Missing flags count as "yes". */
 const flagOn = (v: unknown) => v === undefined || v === null || !isFalsy(v);
 
@@ -69,7 +81,7 @@ function toImageUrl(raw: Raw): string | undefined {
 /** Price adjustment of the only available variant (0 when there are none or several). */
 function soleVariantPence(raw: Raw) {
   const variants = (Array.isArray(raw.variants) ? (raw.variants as Raw[]) : []).filter((v) => str(v.name) && flagOn(v.is_available));
-  return variants.length === 1 ? (toPence(variants[0].price_adjustment) ?? 0) : 0;
+  return variants.length === 1 ? (variantPrice(variants[0]) ?? 0) : 0;
 }
 
 /** Variants become a "choose one" option (price adjustments added), add-ons an optional multi-pick. */
@@ -83,7 +95,7 @@ function toOptions(raw: Raw): OptionGroup[] | undefined {
       id: "variant",
       label: "Choose",
       type: "single",
-      choices: variants.map((v, i) => ({ id: str(v.id) || `v${i}`, label: str(v.name), price: toPence(v.price_adjustment) || undefined })),
+      choices: variants.map((v, i) => ({ id: str(v.id) || `v${i}`, label: str(v.name), price: variantPrice(v) || undefined })),
     });
   }
   const addons = (Array.isArray(raw.addons) ? (raw.addons as Raw[]) : []).filter((a) => str(a.name) && flagOn(a.is_available));
@@ -92,7 +104,7 @@ function toOptions(raw: Raw): OptionGroup[] | undefined {
       id: "addons",
       label: "Add extras",
       type: "multi",
-      choices: addons.map((a, i) => ({ id: str(a.id) || `a${i}`, label: str(a.name), price: toPence(a.price) || undefined })),
+      choices: addons.map((a, i) => ({ id: str(a.id) || `a${i}`, label: str(a.name), price: addonPrice(a) || undefined })),
     });
   }
   return groups.length ? groups : undefined;
@@ -103,7 +115,7 @@ type CategoryInfo = { name: string; imageUrl?: string; active: boolean };
 /** One API record → a site Product (with its category), or null if hidden, unpriced or not in GBP. */
 function toProduct(raw: Raw, categoriesById: Map<string, CategoryInfo>): { product: Product; category: { id: string; name: string } } | null {
   const name = str(pick(raw, "name", "title", "product_name"));
-  const base = toPence(pick(raw, "price", "sale_price", "base_price", "unit_price"));
+  const base = toPence(appValue(raw, "mobile_price") ?? pick(raw, "price", "sale_price", "base_price", "unit_price"));
   if (!name || base === null) return null;
   if (!flagOn(raw.is_active) || !flagOn(pick(raw, "is_available", "available"))) return null;
   // The site shows prices in pounds; skip anything priced in another currency rather than mislabel it.
@@ -118,7 +130,7 @@ function toProduct(raw: Raw, categoriesById: Map<string, CategoryInfo>): { produ
   const category = label && slug(label) ? { id: slug(label), name: label } : UNCATEGORISED;
 
   // Discounts: the POS works out current_price; the original is shown struck through.
-  const current = toPence(raw.current_price);
+  const current = toPence(appValue(raw, "mobile_current_price", "current_price"));
   const discounted = current !== null && current < base && raw.has_active_discount !== false;
   // A product with just one size carries its price on that size (e.g. £0 base + "Only" £4.99): add it in.
   const single = soleVariantPence(raw);

@@ -35,6 +35,13 @@ const toPence = (/** @type {unknown} */ v) => {
 };
 const isOff = (/** @type {unknown} */ v) => v === false || v === 0 || v === "0" || /^(false|no|inactive|disabled|unavailable|hidden)$/i.test(str(v));
 const on = (/** @type {unknown} */ v) => v === undefined || v === null || !isOff(v);
+/** App price: the first value that is set (the POS's mobile-app prices, then the normal ones). */
+const appValue = (/** @type {Raw} */ raw, /** @type {string[]} */ ...keys) => {
+  for (const k of keys) if (raw[k] !== undefined && raw[k] !== null && raw[k] !== "") return raw[k];
+  return undefined;
+};
+const variantPrice = (/** @type {Raw} */ v) => toPence(appValue(v, "effective_mobile_price_adjustment", "mobile_price_adjustment", "price_adjustment"));
+const addonPrice = (/** @type {Raw} */ a) => toPence(appValue(a, "effective_mobile_price", "mobile_price", "price"));
 const clip = (/** @type {string} */ s, n = 500) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const money = (/** @type {number} */ p) => `£${(p / 100).toFixed(2)}`;
 
@@ -176,10 +183,10 @@ export function createPayments({ stripeKey = "", siteUrl = "", pos: posConfig, o
    */
   function priceLine(p, selections) {
     const name = str(p.name);
-    const base = toPence(p.price);
+    const base = toPence(appValue(p, "mobile_price", "price"));
     if (!name || base === null || !on(p.is_active) || !on(p.is_available ?? p.available)) return null;
     if (str(p.currency) && str(p.currency).toUpperCase() !== "GBP") return null;
-    const current = toPence(p.current_price);
+    const current = toPence(appValue(p, "mobile_current_price", "current_price"));
     let unit = current !== null && current < base && p.has_active_discount !== false ? current : base;
     const labels = [];
     let variantId = null;
@@ -191,18 +198,18 @@ export function createPayments({ stripeKey = "", siteUrl = "", pos: posConfig, o
       variants.sort((/** @type {Raw} */ a, /** @type {Raw} */ b) => Number(Boolean(b.is_default)) - Number(Boolean(a.is_default)));
       const chosenId = selections.variant?.[0];
       const chosen = variants.find((/** @type {Raw} */ v, /** @type {number} */ i) => (str(v.id) || `v${i}`) === chosenId) ?? variants[0];
-      unit += toPence(chosen.price_adjustment) ?? 0;
+      unit += variantPrice(chosen) ?? 0;
       labels.push(str(chosen.name));
       variantId = chosen.id ?? null;
     } else if (variants.length === 1) {
       // Only one size: its price is part of the item's price (the site shows it that way too).
-      unit += toPence(variants[0].price_adjustment) ?? 0;
+      unit += variantPrice(variants[0]) ?? 0;
       variantId = variants[0].id ?? null;
     }
     const addons = (Array.isArray(p.addons) ? p.addons : []).filter((/** @type {Raw} */ a) => str(a.name) && on(a.is_available));
     addons.forEach((/** @type {Raw} */ a, /** @type {number} */ i) => {
       if (!(selections.addons ?? []).includes(str(a.id) || `a${i}`)) return;
-      unit += toPence(a.price) ?? 0;
+      unit += addonPrice(a) ?? 0;
       labels.push(str(a.name));
       posAddons.push([a.id, str(a.name), Number(a.price) || 0]);
     });

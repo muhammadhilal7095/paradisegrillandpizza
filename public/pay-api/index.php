@@ -63,6 +63,15 @@ function to_pence($v)
     return $n >= 0 ? (int) round($n * 100) : null;
 }
 
+/** App price: the first value that is set (the POS's mobile-app prices, then the normal ones). */
+function app_value($raw, $keys)
+{
+    foreach ($keys as $k) {
+        if (isset($raw[$k]) && $raw[$k] !== '') return $raw[$k];
+    }
+    return null;
+}
+
 function is_off($v)
 {
     return $v === false || $v === 0 || $v === '0' || (bool) preg_match('/^(false|no|inactive|disabled|unavailable|hidden)$/i', str($v));
@@ -251,10 +260,10 @@ function price_deal($d, $selections)
 function price_line($p, $selections)
 {
     $name = str($p['name'] ?? '');
-    $base = to_pence($p['price'] ?? null);
+    $base = to_pence(app_value($p, array('mobile_price', 'price')));
     if ($name === '' || $base === null || !on($p['is_active'] ?? null) || !on($p['is_available'] ?? ($p['available'] ?? null))) return null;
     if (str($p['currency'] ?? '') !== '' && strtoupper(str($p['currency'])) !== 'GBP') return null;
-    $current = to_pence($p['current_price'] ?? null);
+    $current = to_pence(app_value($p, array('mobile_current_price', 'current_price')));
     $unit = ($current !== null && $current < $base && ($p['has_active_discount'] ?? null) !== false) ? $current : $base;
     $labels = array();
     $variantId = null;
@@ -283,12 +292,12 @@ function price_line($p, $selections)
                 break;
             }
         }
-        $unit += to_pence($chosen['price_adjustment'] ?? null) ?? 0;
+        $unit += to_pence(app_value($chosen, array('effective_mobile_price_adjustment', 'mobile_price_adjustment', 'price_adjustment'))) ?? 0;
         $labels[] = str($chosen['name'] ?? '');
         $variantId = $chosen['id'] ?? null;
     } elseif (count($variants) === 1) {
         // Only one size: its price is part of the item's price.
-        $unit += to_pence($variants[0]['price_adjustment'] ?? null) ?? 0;
+        $unit += to_pence(app_value($variants[0], array('effective_mobile_price_adjustment', 'mobile_price_adjustment', 'price_adjustment'))) ?? 0;
         $variantId = $variants[0]['id'] ?? null;
     }
     $addons = array_values(array_filter(is_array($p['addons'] ?? null) ? $p['addons'] : array(), function ($a) {
@@ -298,7 +307,7 @@ function price_line($p, $selections)
     foreach ($addons as $i => $a) {
         $aid = str($a['id'] ?? '') !== '' ? str($a['id']) : 'a' . $i;
         if (!in_array($aid, $picked, true)) continue;
-        $unit += to_pence($a['price'] ?? null) ?? 0;
+        $unit += to_pence(app_value($a, array('effective_mobile_price', 'mobile_price', 'price'))) ?? 0;
         $labels[] = str($a['name'] ?? '');
         $posAddons[] = array($a['id'] ?? null, str($a['name'] ?? ''), (float) ($a['price'] ?? 0));
     }
